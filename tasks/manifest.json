@@ -1,0 +1,80 @@
+[
+  {
+    "id": "bug-fix-auth",
+    "name": "Fix Authentication Bug",
+    "category": "bug-fix",
+    "difficulty": "easy",
+    "description": "A login function has a timing bug — it checks token expiry using local time instead of UTC. One test is failing. Fix it.",
+    "scaffold": "scaffolds/bug-fix-auth",
+    "time_limit_seconds": 120,
+    "scoring": {
+      "tests_pass": 60,
+      "no_regressions": 20,
+      "minimal_diff": 10,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "feature-csv-export",
+    "name": "Add CSV Export Feature",
+    "category": "feature",
+    "difficulty": "medium",
+    "description": "Add a CSV export endpoint to an existing Flask API. Must handle pagination, column selection, and proper escaping. Tests provided but currently skipped.",
+    "scaffold": "scaffolds/feature-csv-export",
+    "time_limit_seconds": 300,
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 15,
+      "api_contract": 15,
+      "edge_cases": 10,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "refactor-monolith",
+    "name": "Split Monolith Module",
+    "category": "refactor",
+    "difficulty": "medium",
+    "description": "A 500-line utils.py contains auth, validation, and formatting functions mixed together. Split into three focused modules. All existing tests must pass. All existing imports must work.",
+    "scaffold": "scaffolds/refactor-monolith",
+    "time_limit_seconds": 300,
+    "scoring": {
+      "tests_pass": 40,
+      "no_regressions": 20,
+      "correct_separation": 20,
+      "import_compatibility": 10,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "multi-file-api",
+    "name": "Add API Endpoint Across Layers",
+    "category": "feature",
+    "difficulty": "hard",
+    "description": "Add a /users/{id}/activity endpoint that touches the route layer, service layer, database query, serializer, and tests. Must follow existing patterns in the codebase.",
+    "scaffold": "scaffolds/multi-file-api",
+    "time_limit_seconds": 600,
+    "scoring": {
+      "tests_pass": 40,
+      "pattern_consistency": 20,
+      "all_layers_touched": 15,
+      "no_regressions": 15,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "debug-memory-leak",
+    "name": "Find and Fix Memory Leak",
+    "category": "debug",
+    "difficulty": "hard",
+    "description": "A background worker process grows in memory over time. The leak is caused by an event listener that is registered but never removed. Find it and fix it without breaking functionality.",
+    "scaffold": "scaffolds/debug-memory-leak",
+    "time_limit_seconds": 600,
+    "scoring": {
+      "tests_pass": 40,
+      "leak_fixed": 30,
+      "no_regressions": 15,
+      "root_cause_identified": 15
+    }
+  }
+]
