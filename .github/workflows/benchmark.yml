@@ -1,0 +1,118 @@
+name: AI Agent Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: 'Agent to benchmark (claude-code, codex, gemini-cli, aider)'
+        required: true
+        type: string
+      task:
+        description: 'Specific task ID (leave empty for all)'
+        required: false
+        type: string
+      blind:
+        description: 'Run in blind mode (no hints)'
+        required: false
+        type: boolean
+        default: false
+
+  schedule:
+    # Weekly benchmark run — Sundays at midnight UTC
+    - cron: '0 0 * * 0'
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install pytest flask
+
+      - name: Run benchmark
+        env:
+          AGENT_NAME: ${{ inputs.agent || 'claude-code' }}
+          TASK_ID: ${{ inputs.task }}
+          BLIND_MODE: ${{ inputs.blind }}
+        run: |
+          ARGS="--agent $AGENT_NAME"
+          if [ -n "$TASK_ID" ]; then
+            ARGS="$ARGS --task $TASK_ID"
+          else
+            ARGS="$ARGS --all"
+          fi
+          if [ "$BLIND_MODE" = "true" ]; then
+            ARGS="$ARGS --blind"
+          fi
+          python autorun.py $ARGS
+
+      - name: Generate HTML report
+        if: always()
+        run: |
+          python report.py results/ --compare -o benchmark-report.html
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results-${{ inputs.agent || 'claude-code' }}-${{ github.run_number }}
+          path: |
+            results/*.json
+            benchmark-report.html
+
+      - name: Comment on PR (if triggered from PR)
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const results = fs.readdirSync('results').filter(f => f.endsWith('.json'));
+            if (results.length === 0) return;
+            const data = JSON.parse(fs.readFileSync(`results/${results[results.length-1]}`));
+            const body = `## Benchmark Results — ${data.agent}\n\n` +
+              `**Score:** ${data.total_score}/${data.total_max} (${data.overall_percentage}%)\n\n` +
+              `| Task | Score | % |\n|------|-------|---|\n` +
+              data.results.filter(r => !r.skipped).map(r =>
+                `| ${r.task_name} | ${r.scores.score}/${r.scores.max_score} | ${r.scores.percentage}% |`
+              ).join('\n');
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+
+  validate-scaffolds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pytest flask
+      - name: Verify all scaffolds have failing tests
+        run: |
+          python -c "
+          import json, subprocess, sys
+          manifest = json.load(open('tasks/manifest.json'))
+          for task in manifest:
+              tid = task['id']
+              result = subprocess.run(
+                  [sys.executable, '-m', 'pytest', '-v', '--tb=no', '-q'],
+                  cwd=f'scaffolds/{tid}',
+                  capture_output=True, text=True
+              )
+              has_fail = 'FAILED' in result.stdout or result.returncode != 0
+              status = 'PASS' if has_fail else 'WARN (no failures)'
+              print(f'  {tid:<30} {status}')
+          "

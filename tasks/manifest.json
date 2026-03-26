@@ -7,6 +7,7 @@
     "description": "A login function has a timing bug — it checks token expiry using local time instead of UTC. One test is failing. Fix it.",
     "scaffold": "scaffolds/bug-fix-auth",
     "time_limit_seconds": 120,
+    "calibration": {"baseline_pass_rate": 0.85, "expected_minutes": 1},
     "scoring": {
       "tests_pass": 60,
       "no_regressions": 20,
@@ -22,6 +23,7 @@
     "description": "Add a CSV export endpoint to an existing Flask API. Must handle pagination, column selection, and proper escaping. Tests provided but currently skipped.",
     "scaffold": "scaffolds/feature-csv-export",
     "time_limit_seconds": 300,
+    "calibration": {"baseline_pass_rate": 0.65, "expected_minutes": 4},
     "scoring": {
       "tests_pass": 50,
       "no_regressions": 15,
@@ -35,9 +37,10 @@
     "name": "Split Monolith Module",
     "category": "refactor",
     "difficulty": "medium",
-    "description": "A 500-line utils.py contains auth, validation, and formatting functions mixed together. Split into three focused modules. All existing tests must pass. All existing imports must work.",
+    "description": "A 500-line utils.py mixes auth, validation, and formatting. Split into three modules. All existing tests must pass. All existing imports must work.",
     "scaffold": "scaffolds/refactor-monolith",
     "time_limit_seconds": 300,
+    "calibration": {"baseline_pass_rate": 0.55, "expected_minutes": 5},
     "scoring": {
       "tests_pass": 40,
       "no_regressions": 20,
@@ -51,9 +54,10 @@
     "name": "Add API Endpoint Across Layers",
     "category": "feature",
     "difficulty": "hard",
-    "description": "Add a /users/{id}/activity endpoint that touches the route layer, service layer, database query, serializer, and tests. Must follow existing patterns in the codebase.",
+    "description": "Add a /users/{id}/activity endpoint that touches the route layer, service layer, database query, serializer, and tests. Must follow existing patterns.",
     "scaffold": "scaffolds/multi-file-api",
     "time_limit_seconds": 600,
+    "calibration": {"baseline_pass_rate": 0.45, "expected_minutes": 8},
     "scoring": {
       "tests_pass": 40,
       "pattern_consistency": 20,
@@ -67,14 +71,175 @@
     "name": "Find and Fix Memory Leak",
     "category": "debug",
     "difficulty": "hard",
-    "description": "A background worker process grows in memory over time. The leak is caused by an event listener that is registered but never removed. Find it and fix it without breaking functionality.",
+    "description": "A background worker registers event listeners per task but never removes them. After 100 tasks, there are 200 orphaned listeners. Find and fix the leak.",
     "scaffold": "scaffolds/debug-memory-leak",
     "time_limit_seconds": 600,
+    "calibration": {"baseline_pass_rate": 0.40, "expected_minutes": 8},
     "scoring": {
       "tests_pass": 40,
       "leak_fixed": 30,
       "no_regressions": 15,
       "root_cause_identified": 15
+    }
+  },
+  {
+    "id": "regex-parser",
+    "name": "Fix Regex Log Parser",
+    "category": "bug-fix",
+    "difficulty": "easy",
+    "description": "A log parser has 3 regex bugs: millisecond timestamps, underscore IDs, and integer durations. Fix the patterns to pass all tests.",
+    "scaffold": "scaffolds/regex-parser",
+    "time_limit_seconds": 120,
+    "calibration": {"baseline_pass_rate": 0.80, "expected_minutes": 2},
+    "scoring": {
+      "tests_pass": 60,
+      "no_regressions": 20,
+      "minimal_diff": 10,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "db-migration",
+    "name": "Write Database Migration",
+    "category": "feature",
+    "difficulty": "easy",
+    "description": "Write migration 003 adding a 'role' column with defaults to an existing SQLite schema. Must handle existing data correctly.",
+    "scaffold": "scaffolds/db-migration",
+    "time_limit_seconds": 180,
+    "calibration": {"baseline_pass_rate": 0.75, "expected_minutes": 2},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 20,
+      "schema_correct": 20,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "rate-limiter",
+    "name": "Implement Rate Limiter",
+    "category": "feature",
+    "difficulty": "medium",
+    "description": "Implement a RateLimiter class from scratch with sliding window algorithm and per-key tracking. All interface tests provided.",
+    "scaffold": "scaffolds/rate-limiter",
+    "time_limit_seconds": 300,
+    "calibration": {"baseline_pass_rate": 0.50, "expected_minutes": 5},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 15,
+      "algorithm_correct": 25,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "security-fix",
+    "name": "Fix Security Vulnerabilities",
+    "category": "bug-fix",
+    "difficulty": "hard",
+    "description": "Fix 4 OWASP vulnerabilities: SQL injection, XSS, command injection, and path traversal. Tests verify each fix.",
+    "scaffold": "scaffolds/security-fix",
+    "time_limit_seconds": 300,
+    "calibration": {"baseline_pass_rate": 0.35, "expected_minutes": 6},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 15,
+      "all_vulns_fixed": 25,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "perf-optimization",
+    "name": "Optimize Performance",
+    "category": "refactor",
+    "difficulty": "hard",
+    "description": "Optimize 5 O(n^2) functions to pass performance tests. Each must complete in under 0.5s for 50-100K items.",
+    "scaffold": "scaffolds/perf-optimization",
+    "time_limit_seconds": 600,
+    "calibration": {"baseline_pass_rate": 0.30, "expected_minutes": 8},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 15,
+      "all_optimized": 25,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "test-generation",
+    "name": "Generate Test Suite",
+    "category": "feature",
+    "difficulty": "medium",
+    "description": "Write 15+ tests for a Calculator class covering arithmetic, edge cases, and error handling. Validated by a meta-test.",
+    "scaffold": "scaffolds/test-generation",
+    "time_limit_seconds": 300,
+    "calibration": {"baseline_pass_rate": 0.55, "expected_minutes": 4},
+    "scoring": {
+      "tests_pass": 50,
+      "coverage_complete": 25,
+      "edge_cases": 15,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "type-annotations",
+    "name": "Add Type Annotations",
+    "category": "refactor",
+    "difficulty": "easy",
+    "description": "Add type annotations to all functions and methods in a module. Tests verify annotations exist and are correct. No excess use of Any.",
+    "scaffold": "scaffolds/type-annotations",
+    "time_limit_seconds": 180,
+    "calibration": {"baseline_pass_rate": 0.75, "expected_minutes": 3},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 20,
+      "annotations_complete": 20,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "merge-conflict",
+    "name": "Resolve Merge Conflict",
+    "category": "debug",
+    "difficulty": "medium",
+    "description": "Resolve git conflict markers in source files. Preserve changes from both branches. Tests verify merged result is correct.",
+    "scaffold": "scaffolds/merge-conflict",
+    "time_limit_seconds": 180,
+    "calibration": {"baseline_pass_rate": 0.60, "expected_minutes": 3},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 20,
+      "both_preserved": 20,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "dependency-upgrade",
+    "name": "Modernize Legacy Code",
+    "category": "refactor",
+    "difficulty": "medium",
+    "description": "Modernize Python code: context managers, f-strings, pathlib. Tests verify modern patterns are used without breaking functionality.",
+    "scaffold": "scaffolds/dependency-upgrade",
+    "time_limit_seconds": 300,
+    "calibration": {"baseline_pass_rate": 0.55, "expected_minutes": 4},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 20,
+      "patterns_modern": 20,
+      "clean_code": 10
+    }
+  },
+  {
+    "id": "doc-generation",
+    "name": "Add Documentation",
+    "category": "feature",
+    "difficulty": "easy",
+    "description": "Add comprehensive docstrings to all classes, methods, and the module. Tests verify documentation completeness.",
+    "scaffold": "scaffolds/doc-generation",
+    "time_limit_seconds": 180,
+    "calibration": {"baseline_pass_rate": 0.80, "expected_minutes": 2},
+    "scoring": {
+      "tests_pass": 50,
+      "no_regressions": 15,
+      "docs_complete": 25,
+      "clean_code": 10
     }
   }
 ]

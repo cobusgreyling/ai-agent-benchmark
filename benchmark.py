@@ -22,10 +22,46 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from rich.console import Console
+    from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TimeElapsedColumn
+    from rich.table import Table
+    from rich.panel import Panel
+    RICH_AVAILABLE = True
+except ImportError:
+    RICH_AVAILABLE = False
+
 TASKS_DIR = Path(__file__).parent / "tasks"
 SCAFFOLDS_DIR = Path(__file__).parent / "scaffolds"
 RESULTS_DIR = Path(__file__).parent / "results"
 MANIFEST = TASKS_DIR / "manifest.json"
+
+# Token cost estimates per 1K tokens (USD)
+TOKEN_COSTS = {
+    "claude-code": {"input": 0.015, "output": 0.075},
+    "codex": {"input": 0.01, "output": 0.03},
+    "gemini-cli": {"input": 0.00125, "output": 0.005},
+    "aider": {"input": 0.015, "output": 0.075},
+    "cursor": {"input": 0.01, "output": 0.03},
+    "default": {"input": 0.01, "output": 0.03},
+}
+
+
+def estimate_tokens(output_text: str) -> dict:
+    """Estimate token usage from agent output length."""
+    # Rough heuristic: 1 token ≈ 4 chars
+    output_tokens = len(output_text) // 4
+    # Assume input is ~2x output for typical agent runs
+    input_tokens = output_tokens * 2
+    return {"input_tokens": input_tokens, "output_tokens": output_tokens}
+
+
+def estimate_cost(agent: str, tokens: dict) -> float:
+    """Estimate cost in USD based on token usage."""
+    costs = TOKEN_COSTS.get(agent, TOKEN_COSTS["default"])
+    input_cost = (tokens["input_tokens"] / 1000) * costs["input"]
+    output_cost = (tokens["output_tokens"] / 1000) * costs["output"]
+    return round(input_cost + output_cost, 4)
 
 
 def load_manifest():
@@ -236,6 +272,15 @@ def save_results(agent: str, results: list):
     total_score = sum(r["scores"]["score"] for r in completed)
     total_max = sum(r["scores"]["max_score"] for r in completed)
 
+    # Aggregate token/cost estimates
+    total_tokens = {"input_tokens": 0, "output_tokens": 0}
+    total_cost = 0.0
+    for r in completed:
+        if "token_estimate" in r:
+            total_tokens["input_tokens"] += r["token_estimate"].get("input_tokens", 0)
+            total_tokens["output_tokens"] += r["token_estimate"].get("output_tokens", 0)
+            total_cost += r.get("estimated_cost", 0)
+
     data = {
         "agent": agent,
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -244,6 +289,8 @@ def save_results(agent: str, results: list):
         "total_score": total_score,
         "total_max": total_max,
         "overall_percentage": round(total_score / total_max * 100, 1) if total_max > 0 else 0,
+        "total_tokens": total_tokens,
+        "estimated_cost": round(total_cost, 4),
         "results": results,
     }
 
@@ -279,43 +326,87 @@ def print_leaderboard():
 
     ranked = sorted(best.values(), key=lambda x: x["overall_percentage"], reverse=True)
 
-    print("\n" + "=" * 70)
-    print("  AI AGENT BENCHMARK — LEADERBOARD")
-    print("=" * 70)
-    print(f"  {'Rank':<6}{'Agent':<25}{'Score':<15}{'Tasks':<10}{'%':<10}")
-    print("  " + "-" * 62)
+    if RICH_AVAILABLE:
+        console = Console()
+        table = Table(title="AI AGENT BENCHMARK — LEADERBOARD", show_lines=True)
+        table.add_column("Rank", style="bold cyan", justify="center")
+        table.add_column("Agent", style="bold white")
+        table.add_column("Score", justify="center")
+        table.add_column("Tasks", justify="center")
+        table.add_column("%", justify="center")
+        table.add_column("Est. Cost", justify="center", style="dim")
 
-    for i, entry in enumerate(ranked):
-        rank = f"#{i+1}"
-        agent = entry["agent"]
-        score = f"{entry['total_score']}/{entry['total_max']}"
-        tasks = str(entry["tasks_attempted"])
-        pct = f"{entry['overall_percentage']}%"
-        print(f"  {rank:<6}{agent:<25}{score:<15}{tasks:<10}{pct:<10}")
+        for i, entry in enumerate(ranked):
+            pct = entry["overall_percentage"]
+            color = "green" if pct >= 80 else "yellow" if pct >= 50 else "red"
+            cost = f"${entry.get('estimated_cost', 0):.2f}" if entry.get('estimated_cost') else "—"
+            table.add_row(
+                f"#{i+1}",
+                entry["agent"],
+                f"{entry['total_score']}/{entry['total_max']}",
+                str(entry["tasks_attempted"]),
+                f"[{color}]{pct}%[/{color}]",
+                cost,
+            )
+        console.print(table)
 
-    print("=" * 70)
+        # Per-task breakdown table
+        task_table = Table(title="Per-Task Breakdown", show_lines=True)
+        task_table.add_column("Task", style="bold")
+        for e in ranked:
+            task_table.add_column(e["agent"], justify="center")
 
-    # Per-task breakdown
-    print(f"\n  {'Task':<30}", end="")
-    agents = [e["agent"] for e in ranked]
-    for a in agents:
-        print(f"{a:<18}", end="")
-    print()
-    print("  " + "-" * (30 + 18 * len(agents)))
+        manifest = load_manifest()
+        for task in manifest:
+            row = [task["name"]]
+            for entry in ranked:
+                result = next((r for r in entry["results"] if r["task_id"] == task["id"] and not r.get("skipped")), None)
+                if result:
+                    s = result["scores"]
+                    color = "green" if s["percentage"] >= 80 else "yellow" if s["percentage"] >= 50 else "red"
+                    row.append(f"[{color}]{s['score']}/{s['max_score']}[/{color}]")
+                else:
+                    row.append("[dim]—[/dim]")
+            task_table.add_row(*row)
+        console.print(task_table)
+    else:
+        print("\n" + "=" * 70)
+        print("  AI AGENT BENCHMARK — LEADERBOARD")
+        print("=" * 70)
+        print(f"  {'Rank':<6}{'Agent':<25}{'Score':<15}{'Tasks':<10}{'%':<10}")
+        print("  " + "-" * 62)
 
-    manifest = load_manifest()
-    for task in manifest:
-        print(f"  {task['name']:<30}", end="")
-        for entry in ranked:
-            result = next((r for r in entry["results"] if r["task_id"] == task["id"] and not r.get("skipped")), None)
-            if result:
-                s = result["scores"]
-                print(f"{s['score']}/{s['max_score']} ({s['percentage']}%){'':<2}", end="")
-            else:
-                print(f"{'—':<18}", end="")
+        for i, entry in enumerate(ranked):
+            rank = f"#{i+1}"
+            agent = entry["agent"]
+            score = f"{entry['total_score']}/{entry['total_max']}"
+            tasks = str(entry["tasks_attempted"])
+            pct = f"{entry['overall_percentage']}%"
+            print(f"  {rank:<6}{agent:<25}{score:<15}{tasks:<10}{pct:<10}")
+
+        print("=" * 70)
+
+        # Per-task breakdown
+        print(f"\n  {'Task':<30}", end="")
+        agents = [e["agent"] for e in ranked]
+        for a in agents:
+            print(f"{a:<18}", end="")
         print()
+        print("  " + "-" * (30 + 18 * len(agents)))
 
-    print()
+        manifest = load_manifest()
+        for task in manifest:
+            print(f"  {task['name']:<30}", end="")
+            for entry in ranked:
+                result = next((r for r in entry["results"] if r["task_id"] == task["id"] and not r.get("skipped")), None)
+                if result:
+                    s = result["scores"]
+                    print(f"{s['score']}/{s['max_score']} ({s['percentage']}%){'':<2}", end="")
+                else:
+                    print(f"{'—':<18}", end="")
+            print()
+
+        print()
 
 
 def main():
@@ -355,20 +446,55 @@ def main():
         parser.error("specify --task <id> or --all")
 
     results = []
-    for task in tasks:
-        result = run_agent_task(args.agent, task)
-        results.append(result)
+
+    if RICH_AVAILABLE:
+        console = Console()
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[bold blue]{task.description}"),
+            BarColumn(),
+            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+            TimeElapsedColumn(),
+            console=console,
+        ) as progress:
+            overall = progress.add_task(f"Benchmarking {args.agent}", total=len(tasks))
+            for task in tasks:
+                progress.update(overall, description=f"[bold blue]{task['name']}")
+                result = run_agent_task(args.agent, task)
+                results.append(result)
+                progress.advance(overall)
+    else:
+        for task in tasks:
+            result = run_agent_task(args.agent, task)
+            results.append(result)
 
     summary = save_results(args.agent, results)
 
     # Print summary
     completed = [r for r in results if not r.get("skipped")]
-    print(f"\n{'='*60}")
-    print(f"  BENCHMARK COMPLETE — {args.agent}")
-    print(f"{'='*60}")
-    print(f"  Tasks completed: {len(completed)}/{len(results)}")
-    print(f"  Overall score:   {summary['total_score']}/{summary['total_max']} ({summary['overall_percentage']}%)")
-    print(f"{'='*60}")
+
+    if RICH_AVAILABLE:
+        console = Console()
+        pct = summary["overall_percentage"]
+        color = "green" if pct >= 80 else "yellow" if pct >= 50 else "red"
+        panel = Panel(
+            f"[bold]Tasks:[/bold] {len(completed)}/{len(results)}\n"
+            f"[bold]Score:[/bold] [{color}]{summary['total_score']}/{summary['total_max']} ({pct}%)[/{color}]\n"
+            f"[bold]Est. Cost:[/bold] ${summary.get('estimated_cost', 0):.4f}\n"
+            f"[bold]Tokens:[/bold] ~{summary.get('total_tokens', {}).get('input_tokens', 0) + summary.get('total_tokens', {}).get('output_tokens', 0):,}",
+            title=f"BENCHMARK COMPLETE — {args.agent}",
+            border_style="bold green" if pct >= 80 else "bold yellow" if pct >= 50 else "bold red",
+        )
+        console.print(panel)
+    else:
+        print(f"\n{'='*60}")
+        print(f"  BENCHMARK COMPLETE — {args.agent}")
+        print(f"{'='*60}")
+        print(f"  Tasks completed: {len(completed)}/{len(results)}")
+        print(f"  Overall score:   {summary['total_score']}/{summary['total_max']} ({summary['overall_percentage']}%)")
+        if summary.get("estimated_cost"):
+            print(f"  Est. cost:       ${summary['estimated_cost']:.4f}")
+        print(f"{'='*60}")
 
 
 if __name__ == "__main__":

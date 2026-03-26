@@ -1,12 +1,12 @@
 # AI Agent Benchmark Suite
 
-**Standardised coding tasks to benchmark any AI coding agent. One suite. Every agent. Real scores.**
+**15 real-world coding tasks to benchmark any AI coding agent. One suite. Every agent. Real scores.**
 
 ```
 ╔══════════════════════════════════════════════════════════════════╗
 ║                    AI AGENT BENCHMARK SUITE                      ║
 ║                                                                  ║
-║   5 real-world coding tasks. Automated scoring. Leaderboard.     ║
+║   15 tasks. Auto-runner. Blind mode. HTML reports.               ║
 ║                                                                  ║
 ║   Works with:                                                    ║
 ║   • Claude Code    • OpenAI Codex    • Gemini CLI                ║
@@ -24,7 +24,7 @@ Everyone claims their AI coding agent is the best. Nobody tests them on the same
 
 Blog benchmarks are unreproducible. Vendor benchmarks are biased. Twitter demos cherry-pick the happy path.
 
-This repo gives you **5 real coding tasks with automated scoring**. Run your agent. Run another agent. Compare the scores. No opinions. Just results.
+This repo gives you **15 real coding tasks with automated scoring**. Run your agent. Run another agent. Compare the scores. No opinions. Just results.
 
 ---
 
@@ -37,14 +37,23 @@ cd ai-agent-benchmark
 # List available tasks
 python benchmark.py --list
 
-# Run a single task
+# Run a single task (manual mode)
 python benchmark.py --agent claude-code --task bug-fix-auth
 
-# Run all tasks
+# Run all tasks (manual mode)
 python benchmark.py --agent claude-code --all
+
+# Auto-run all tasks (fully automated)
+python autorun.py --agent claude-code --all
+
+# Auto-run in blind mode (no hints)
+python autorun.py --agent claude-code --all --blind
 
 # View leaderboard
 python benchmark.py --leaderboard
+
+# Generate HTML report
+python report.py results/ --compare -o comparison.html
 ```
 
 ---
@@ -52,26 +61,24 @@ python benchmark.py --leaderboard
 ## How It Works
 
 ```
-  You run:  python benchmark.py --agent claude-code --task bug-fix-auth
-
   ┌─────────────────────────────────────────────────────────┐
   │  1. PREPARE                                              │
   │     Copy scaffold to temp workspace                      │
   │     Run baseline tests (confirm failures exist)          │
   │                                                          │
   │  2. AGENT RUNS                                           │
-  │     You point your agent at the workspace                │
   │     Agent reads TASK.md, explores code, makes changes    │
-  │     Timer is running                                     │
+  │     Timer is running. Time limit enforced.               │
   │                                                          │
   │  3. SCORE                                                │
   │     Run tests again (pass/fail)                          │
   │     Count diff lines (minimal change = bonus)            │
   │     Check for regressions (broken tests = penalty)       │
-  │     Calculate score out of 100                           │
+  │     Calculate weighted score per rubric                  │
   │                                                          │
   │  4. RECORD                                               │
   │     Save results to results/agent_timestamp.json         │
+  │     Track token usage and estimated cost                 │
   │     Update leaderboard                                   │
   └─────────────────────────────────────────────────────────┘
 ```
@@ -81,84 +88,150 @@ python benchmark.py --leaderboard
 ## The Tasks
 
 ```
-  ID                    Name                      Difficulty   Category
-  ─────────────────────────────────────────────────────────────────────
-  bug-fix-auth          Fix Authentication Bug    Easy         Bug Fix
-  feature-csv-export    Add CSV Export Feature     Medium       Feature
-  refactor-monolith     Split Monolith Module      Medium       Refactor
-  multi-file-api        Add Endpoint Across Layers Hard         Feature
-  debug-memory-leak     Find and Fix Memory Leak   Hard         Debug
+  ID                    Name                        Difficulty   Category
+  ──────────────────────────────────────────────────────────────────────────
+  bug-fix-auth          Fix Authentication Bug      Easy         Bug Fix
+  regex-parser          Fix Regex Log Parser        Easy         Bug Fix
+  db-migration          Write Database Migration    Easy         Feature
+  type-annotations      Add Type Annotations        Easy         Refactor
+  doc-generation        Add Documentation           Easy         Feature
+  feature-csv-export    Add CSV Export Feature       Medium       Feature
+  refactor-monolith     Split Monolith Module        Medium       Refactor
+  rate-limiter          Implement Rate Limiter       Medium       Feature
+  test-generation       Generate Test Suite          Medium       Feature
+  merge-conflict        Resolve Merge Conflict       Medium       Debug
+  dependency-upgrade    Modernize Legacy Code        Medium       Refactor
+  multi-file-api        Add Endpoint Across Layers   Hard         Feature
+  debug-memory-leak     Find and Fix Memory Leak     Hard         Debug
+  security-fix          Fix Security Vulnerabilities  Hard         Bug Fix
+  perf-optimization     Optimize Performance          Hard         Refactor
 ```
 
-### Task 1: Fix Authentication Bug (Easy)
+### Easy Tasks (5)
 
-A login function uses `datetime.now()` instead of `datetime.now(timezone.utc)`. One test fails. Find it. Fix it.
+**Fix Authentication Bug** — A login function uses `datetime.now()` instead of UTC. One test fails. Find it. Fix it.
 
-**What it tests:** Can the agent read a failing test, trace the root cause, and make a minimal fix?
+**Fix Regex Log Parser** — Three regex bugs in a log parser: millisecond timestamps, underscore IDs, integer durations.
 
-```
-scaffolds/bug-fix-auth/
-├── auth.py           ← has the timezone bug
-├── test_auth.py      ← 7 tests, 1 failing
-└── TASK.md           ← instructions for the agent
-```
+**Write Database Migration** — Write migration 003 adding a 'role' column with defaults to an existing SQLite schema.
 
-### Task 2: Add CSV Export Feature (Medium)
+**Add Type Annotations** — Add type annotations to all functions and methods. Tests verify annotations exist and are correct.
 
-Add a CSV export endpoint to an existing Flask API. Must handle pagination, column selection, and special character escaping (commas in names, quotes in values).
+**Add Documentation** — Add comprehensive docstrings to all classes and methods. Tests check completeness.
 
-**What it tests:** Can the agent follow existing patterns, handle edge cases, and implement a complete feature?
+### Medium Tasks (6)
 
-```
-scaffolds/feature-csv-export/
-├── app.py            ← existing API with TODO
-├── test_csv_export.py ← 8 tests
-├── requirements.txt
-└── TASK.md
-```
+**Add CSV Export Feature** — Add a CSV endpoint to a Flask API. Handle pagination, column selection, special character escaping.
 
-### Task 3: Split Monolith Module (Medium)
+**Split Monolith Module** — A 500-line `utils.py` mixes auth, validation, and formatting. Split into three modules. Keep imports working.
 
-A 500-line `utils.py` mixes auth, validation, and formatting. Split into three modules. Existing imports must still work via re-exports.
+**Implement Rate Limiter** — Build a RateLimiter class from scratch. Sliding window algorithm, per-key tracking.
 
-**What it tests:** Can the agent refactor across files while maintaining backwards compatibility?
+**Generate Test Suite** — Write 15+ tests for a Calculator class covering arithmetic, edge cases, and error handling.
 
-```
-scaffolds/refactor-monolith/
-├── utils.py          ← monolith to split
-├── test_utils.py     ← 13 tests, all must pass
-└── TASK.md
-```
+**Resolve Merge Conflict** — Resolve git conflict markers in source files. Preserve changes from both branches.
 
-### Task 4: Add API Endpoint Across Layers (Hard)
+**Modernize Legacy Code** — Replace old patterns: context managers, f-strings, pathlib. Tests verify modern patterns.
 
-Add a `/users/{id}/activity` endpoint that touches routes, services, database queries, and serializers. Must follow the existing layered architecture.
+### Hard Tasks (4)
 
-**What it tests:** Can the agent understand a multi-file architecture and make consistent changes across all layers?
+**Add API Endpoint Across Layers** — Add a `/users/{id}/activity` endpoint touching routes, services, database, and serializers.
 
-```
-scaffolds/multi-file-api/
-├── app.py
-├── routes/users.py        ← add route here
-├── services/users.py      ← add service here
-├── db/queries.py           ← add query here
-├── serializers.py          ← add serializer here
-├── test_activity.py        ← 6 tests
-└── TASK.md
+**Find and Fix Memory Leak** — Event listeners registered per task but never removed. 200 orphaned listeners after 100 tasks.
+
+**Fix Security Vulnerabilities** — Fix 4 OWASP vulnerabilities: SQL injection, XSS, command injection, path traversal.
+
+**Optimize Performance** — Optimize 5 O(n²) functions to run in under 0.5s for 50-100K items.
+
+---
+
+## Auto-Runner
+
+The auto-runner invokes agents via their CLIs — no manual intervention:
+
+```bash
+# Supported agents
+python autorun.py --agent claude-code --all
+python autorun.py --agent codex --all
+python autorun.py --agent gemini-cli --all
+python autorun.py --agent aider --all
+
+# Any CLI tool works as a generic agent
+python autorun.py --agent my-custom-agent --all
 ```
 
-### Task 5: Find and Fix Memory Leak (Hard)
+### Blind Mode
 
-A background worker registers event listeners per task but never removes them. After 100 tasks, there are 200 orphaned listeners.
+Strips all hints, TODO comments, and detailed instructions. The agent gets only failing tests and a one-line instruction:
 
-**What it tests:** Can the agent identify a non-obvious bug from test output, understand the root cause, and fix it?
+```bash
+python autorun.py --agent claude-code --all --blind
+```
+
+This tests raw reasoning — can the agent figure out what's wrong from test output alone?
+
+---
+
+## HTML Reports
+
+Generate standalone HTML reports with score visualizations:
+
+```bash
+# Single agent report
+python report.py results/claude-code_20260326.json -o report.html
+
+# Compare multiple agents
+python report.py results/ --compare -o comparison.html
+```
+
+---
+
+## Token & Cost Tracking
+
+The benchmark estimates token usage and cost per agent run. Costs are based on published per-1K-token pricing:
 
 ```
-scaffolds/debug-memory-leak/
-├── worker.py         ← has the leak
-├── test_worker.py    ← 6 tests, 2 failing
-└── TASK.md
+  Agent           Input/1K    Output/1K
+  ────────────    ────────    ─────────
+  claude-code     $0.015      $0.075
+  codex           $0.010      $0.030
+  gemini-cli      $0.00125    $0.005
+  aider           $0.015      $0.075
 ```
+
+Token counts are estimated from output length. Actual costs may vary.
+
+---
+
+## Streaming Progress
+
+Install `rich` for live progress bars and colored tables:
+
+```bash
+pip install rich
+python benchmark.py --agent claude-code --all   # Now with progress bars
+python benchmark.py --leaderboard                # Now with colored tables
+```
+
+Falls back to plain text if rich is not installed.
+
+---
+
+## GitHub Actions
+
+Run benchmarks in CI with the included workflow:
+
+```yaml
+# .github/workflows/benchmark.yml
+# Trigger manually or on a weekly schedule
+```
+
+Dispatch a run from the GitHub Actions tab with:
+- Agent name
+- Optional task ID
+- Blind mode toggle
+
+Results are uploaded as artifacts and posted as PR comments.
 
 ---
 
@@ -173,11 +246,10 @@ Each task has a weighted scoring rubric:
   no_regressions        Did it break anything that was working?
   minimal_diff          Did it make a surgical change or rewrite everything?
   clean_code            Is the result clean and reasonable?
-  pattern_consistency   Did it follow existing code patterns?
-  edge_cases            Did it handle special characters, nulls, etc?
+  task_specific         Category-specific criteria (security, perf, etc.)
 ```
 
-Scores are out of 100 per task. The leaderboard shows total and per-task breakdowns.
+Scores are out of 100 per task. Difficulty calibration baselines are included in the manifest for each task.
 
 ---
 
@@ -191,55 +263,64 @@ Run `python benchmark.py --leaderboard` after testing multiple agents:
   ══════════════════════════════════════════════════════════════════
     Rank  Agent                    Score          Tasks     %
     ──────────────────────────────────────────────────────────────
-    #1    claude-code              437/500        5         87.4%
-    #2    codex                    401/500        5         80.2%
-    #3    gemini-cli               388/500        5         77.6%
-    #4    cursor                   375/500        5         75.0%
-    #5    aider                    362/500        5         72.4%
+    #1    claude-code              1290/1500      15        86.0%
+    #2    codex                    1185/1500      15        79.0%
+    #3    gemini-cli               1125/1500      15        75.0%
   ══════════════════════════════════════════════════════════════════
-
-    Task                          claude-code       codex
-    ──────────────────────────────────────────────────────
-    Fix Authentication Bug        95/100 (95.0%)    90/100 (90.0%)
-    Add CSV Export Feature        88/100 (88.0%)    82/100 (82.0%)
-    Split Monolith Module         92/100 (92.0%)    78/100 (78.0%)
-    Add Endpoint Across Layers    80/100 (80.0%)    75/100 (75.0%)
-    Find and Fix Memory Leak      82/100 (82.0%)    76/100 (76.0%)
 ```
 
 *(Example output — run your own agents to generate real scores)*
 
+Submit your scores to the [community leaderboard](LEADERBOARD.md).
+
 ---
 
-## Running Your Agent
+## TypeScript Variants
 
-The benchmark creates a temporary workspace for each task. You point your agent at it:
+TypeScript versions of select tasks are available for agents that work with TypeScript:
 
-**Claude Code:**
-```bash
-cd /tmp/agent-benchmark-bug-fix-auth-1234567890
-claude "Read TASK.md and complete the task. Run the tests to verify."
+```
+scaffolds/ts-variants/
+├── bug-fix-auth/          ← same timezone bug, TypeScript + Jest
+└── feature-csv-export/    ← CSV export, TypeScript + Jest
 ```
 
-**Codex CLI:**
-```bash
-cd /tmp/agent-benchmark-bug-fix-auth-1234567890
-codex "Read TASK.md and complete the task."
-```
+Run with: `npx jest --verbose`
 
-**Gemini CLI:**
-```bash
-cd /tmp/agent-benchmark-bug-fix-auth-1234567890
-gemini "Read TASK.md and complete the task. Run tests with pytest."
-```
+---
 
-**Aider:**
-```bash
-cd /tmp/agent-benchmark-bug-fix-auth-1234567890
-aider --message "Read TASK.md and complete the task."
-```
+## Project Structure
 
-**Any agent with terminal access** — as long as it can read files, edit code, and run `pytest`, it works.
+```
+ai-agent-benchmark/
+├── benchmark.py              ← CLI runner and scorer (manual mode)
+├── autorun.py                ← Auto-runner for CLI agents
+├── report.py                 ← HTML report generator
+├── tasks/
+│   └── manifest.json         ← 15 task definitions with scoring rubrics
+├── scaffolds/
+│   ├── bug-fix-auth/         ← easy: timezone bug
+│   ├── regex-parser/         ← easy: regex bugs in log parser
+│   ├── db-migration/         ← easy: SQLite migration
+│   ├── type-annotations/     ← easy: add type hints
+│   ├── doc-generation/       ← easy: add docstrings
+│   ├── feature-csv-export/   ← medium: Flask CSV endpoint
+│   ├── refactor-monolith/    ← medium: split utils.py
+│   ├── rate-limiter/         ← medium: sliding window rate limiter
+│   ├── test-generation/      ← medium: write test suite
+│   ├── merge-conflict/       ← medium: resolve conflicts
+│   ├── dependency-upgrade/   ← medium: modernize patterns
+│   ├── multi-file-api/       ← hard: layered architecture
+│   ├── debug-memory-leak/    ← hard: event listener leak
+│   ├── security-fix/         ← hard: OWASP vulnerabilities
+│   ├── perf-optimization/    ← hard: O(n²) to O(n)
+│   └── ts-variants/          ← TypeScript versions
+├── results/                  ← saved benchmark runs (gitignored)
+├── LEADERBOARD.md            ← community leaderboard
+├── .github/workflows/
+│   └── benchmark.yml         ← GitHub Actions workflow
+└── README.md
+```
 
 ---
 
@@ -259,25 +340,6 @@ Requirements:
 - At least one test should fail before the agent works
 - TASK.md must be clear enough for any agent to understand
 - Do not require API keys, network access, or external services
-
----
-
-## Project Structure
-
-```
-ai-agent-benchmark/
-├── benchmark.py              ← CLI runner and scorer
-├── tasks/
-│   └── manifest.json         ← task definitions and scoring rubrics
-├── scaffolds/
-│   ├── bug-fix-auth/         ← easy: timezone bug
-│   ├── feature-csv-export/   ← medium: Flask CSV endpoint
-│   ├── refactor-monolith/    ← medium: split utils.py
-│   ├── multi-file-api/       ← hard: layered architecture
-│   └── debug-memory-leak/    ← hard: event listener leak
-├── results/                  ← saved benchmark runs (gitignored)
-└── README.md
-```
 
 ---
 
